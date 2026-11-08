@@ -6,6 +6,7 @@ import { adminAccount } from "../../db/schema.js";
 import { hashPassword, verifyDummy, verifyPassword } from "../../lib/password.js";
 import { AppError, badRequest, unauthorized } from "../../middleware/error.js";
 import { parseBody } from "../../middleware/validate.js";
+import { revokeAllApiKeys } from "../api-keys/service.js";
 import { getAccount, LOCKOUT_MS, MAX_FAILED_ATTEMPTS, revokeAllSessions } from "./service.js";
 
 const INVALID = "Invalid credentials";
@@ -91,6 +92,8 @@ export function registerAuth({ db }: AppContext, router: Router): void {
       .set({ passwordHash: await hashPassword(newPassword), passwordChangedAt: new Date() })
       .where(eq(adminAccount.id, 1));
     await revokeAllSessions(db);
+    // Whoever knew the old password could have minted keys.
+    await revokeAllApiKeys(db);
     res.status(204).end();
   });
 }

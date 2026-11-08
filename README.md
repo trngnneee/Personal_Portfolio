@@ -7,6 +7,7 @@ Personal portfolio of **Dang Truong Nguyen** (Backend · Cloud · DevOps) with i
 | Public site     | `frontend/`            | Vite · React 19 · Tailwind v4 · TanStack Query · motion | https://trngnneee.io.vn                 |
 | Admin dashboard | `admin/`               | Vite · React 19 · Astryx design system · i18n (vi/en)   | https://admin.trngnneee.io.vn           |
 | API             | `backend/`             | Express 5 · Drizzle · PostgreSQL · Cloudinary · JWT     | https://portfolio-api-5hvt.onrender.com |
+| MCP server      | `mcp/`                 | MCP TypeScript SDK (Streamable HTTP) · Express 5        | `https://portfolio-mcp-….onrender.com`  |
 | Shared code     | `shared/`, `markdown/` | zod schemas, API types, enums · markdown renderer       | —                                       |
 
 Database: **Supabase Postgres** in production, Docker Postgres locally. Hosting: **Render** (`render.yaml`).
@@ -45,6 +46,7 @@ to start without Cloudinary).
 | Script                              | What it does                                                |
 | ----------------------------------- | ----------------------------------------------------------- |
 | `npm run dev`                       | shared (watch) + API + site + admin                         |
+| `npm run dev:mcp`                   | MCP server on :4100 (talks to the API on :4000)             |
 | `npm run build`                     | builds every package                                        |
 | `npm run lint` / `npm run format`   | ESLint 9 flat config / Prettier                             |
 | `npm run typecheck`                 | `tsc --noEmit` everywhere                                   |
@@ -85,6 +87,17 @@ CI (`.github/workflows/ci.yml`) runs audit → lint → typecheck → tests (Pos
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | prod ✅  | Media storage                                                                                                       |
 | `CLOUDINARY_FOLDER`                                  |          | Default `portfolio`                                                                                                 |
 | `RESEND_API_KEY` / `RESEND_FROM`                     |          | Email on new contact messages (optional)                                                                            |
+
+### `mcp/`
+
+| Variable            | Notes                                                                     |
+| ------------------- | ------------------------------------------------------------------------- |
+| `PORTFOLIO_API_URL` | API origin. Default `http://localhost:4000`                               |
+| `API_TIMEOUT_MS`    | Default 90000: a sleeping free-plan API needs ~1 min to answer            |
+| `CLIENT_IP_HEADER`  | Same as the backend's (`cf-connecting-ip` on Render). Keys the rate limit |
+| `PORT`              | Default 4100                                                              |
+
+The MCP server has no secrets: callers send their own API key, which it forwards to the API.
 
 ### `frontend/` and `admin/` (build-time, public)
 
@@ -156,7 +169,8 @@ git push origin main
 ### 4.5 Render (Blueprint)
 
 1. Render Dashboard → **New → Blueprint** → select this repo → it reads `render.yaml`
-   (`portfolio-api`, `portfolio-web`, `portfolio-admin`, region Singapore — **all on the free plan**).
+   (`portfolio-api`, `portfolio-mcp`, `portfolio-web`, `portfolio-admin`, region Singapore — **all on the free
+   plan**).
 2. Fill the `sync: false` secrets when prompted:
    - `portfolio-api`: `DATABASE_URL` (Supabase session pooler URI), `DATABASE_CA_CERT` (optional),
      `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `RESEND_API_KEY` (optional).
@@ -209,20 +223,66 @@ git push origin main
 
    Then sign in at https://admin.trngnneee.io.vn, review the scanned projects, and enable the blog if wanted.
 
+### 4.6 MCP server (edit content from Claude)
+
+`portfolio-mcp` exposes the admin API as MCP tools: profile, sections (enable / rename / reorder: the layout that is
+data), every content collection (list / get / create / update / delete / reorder / publish), activity galleries,
+media alt text. Visual design is code and is not editable here. Contact messages, uploads, export, password and
+API-key routes are deliberately not exposed.
+
+1. After the Blueprint creates `portfolio-mcp`, note its URL (Render may add a suffix, like the API's `-5hvt`).
+2. Admin → **System → API keys → New API key**: pick an expiry (7 / 30 / 90 days, 6 months, 1 year, or a date up
+   to one year). Copy the key: it is shown once, only its SHA-256 is stored.
+3. Connect a client (`<mcp-url>` = the Render URL from step 1):
+
+   ```bash
+   # Claude Code: user scope (~/.claude.json, not committed). Never use --scope project with a literal key:
+   # that writes it to .mcp.json in the repo.
+   claude mcp add --transport http --scope user portfolio <mcp-url>/mcp \
+     --header "Authorization: Bearer tng_…"
+
+   # A free instance needs ~1 min to wake up: give Claude Code more time to connect.
+   export MCP_TIMEOUT=90000
+   ```
+
+   Claude Desktop / claude.ai: Customize → Connectors → add a custom connector with URL `<mcp-url>/mcp` and the
+   request header `Authorization: Bearer tng_…`.
+
+4. Check: `/mcp` in Claude Code lists `portfolio` with 30 tools; ask it to "list the site sections".
+
+Behaviour worth knowing:
+
+- **Key rules.** A key can edit all content but gets `403` on `/auth/*` and `/api-keys*` (it can't mint keys, change
+  the password or end sessions). Expired / revoked keys get `401`, and the tool says so. Changing or resetting the
+  password **revokes every key**. The admin dashboard warns 7 days before a key expires.
+- **Cold starts.** Like the API, the free MCP instance sleeps after 15 min idle and takes ~1 min to wake. When a
+  client connects, the MCP also pings the API so that the API is awake by the first tool call (API timeout 90 s,
+  with a "retry shortly" message).
+- **Keep-alive (optional, external).** `GET <mcp-url>/healthz` every 10 min keeps the MCP warm; it answers locally
+  and never wakes the API. Run it from somewhere free (a homelab Kubernetes CronJob, cron-job.org, UptimeRobot)
+  rather than a Render cron job (paid: $1/month minimum, needs a payment method). **Limit it to working hours**,
+  e.g. 08:00–22:00 ICT = `*/10 1-14 * * *` in UTC (≈ 440 h/month): the 750 free instance hours are per workspace,
+  and 24/7 (~744 h) plus the API would exhaust them, after which Render suspends every free service, the public
+  API included, until the next month. For 24/7, move `portfolio-mcp` to a paid plan instead. Track usage under
+  Render → Billing → Monthly Included Usage.
+- Edits show on the public site within a few minutes (`/public/site` is cached: `max-age=60`, SWR 600).
+- Local: `npm run dev` (API) + `npm run dev:mcp` → `http://localhost:4100/mcp`.
+
 ---
 
 ## 5. Operations
 
-| Task                     | How                                                                                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Backup (JSON)            | Admin → Settings → **Export JSON** (all content, no admin account)                                                                                                       |
-| Backup (SQL)             | `pg_dump "$DATABASE_URL" --no-owner --no-privileges -Fc -f portfolio-$(date +%F).dump` (session pooler URI)                                                              |
-| Restore (SQL)            | `pg_restore --no-owner --clean -d "$DATABASE_URL" portfolio-YYYY-MM-DD.dump`                                                                                             |
-| Roll back a deploy       | Render → service → Events → **Rollback** (migrations are forward-only: write a new migration to undo schema changes)                                                     |
-| Sign out everywhere      | Admin → Settings → "Sign out of all devices" (bumps `token_version`)                                                                                                     |
-| Reset the admin password | From your machine with `DATABASE_URL`/`DATABASE_SSL=true` exported (see §4.5 step 5): `npm run admin:set-password -w backend -- --email <email>` (also revokes sessions) |
-| Rotate `JWT_SECRET`      | Change it in Render → redeploy; every session ends                                                                                                                       |
-| Logs                     | Render → `portfolio-api` → Logs (pino JSON; `authorization`/passwords redacted)                                                                                          |
+| Task                     | How                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backup (JSON)            | Admin → Settings → **Export JSON** (all content, no admin account)                                                                                                                    |
+| Backup (SQL)             | `pg_dump "$DATABASE_URL" --no-owner --no-privileges -Fc -f portfolio-$(date +%F).dump` (session pooler URI)                                                                           |
+| Restore (SQL)            | `pg_restore --no-owner --clean -d "$DATABASE_URL" portfolio-YYYY-MM-DD.dump`                                                                                                          |
+| Roll back a deploy       | Render → service → Events → **Rollback** (migrations are forward-only: write a new migration to undo schema changes)                                                                  |
+| Sign out everywhere      | Admin → Settings → "Sign out of all devices" (bumps `token_version`; API keys are not affected)                                                                                       |
+| Revoke an API key        | Admin → System → API keys → **Revoke** (or change the password to revoke all of them)                                                                                                 |
+| Reset the admin password | From your machine with `DATABASE_URL`/`DATABASE_SSL=true` exported (see §4.5 step 5): `npm run admin:set-password -w backend -- --email <email>` (also revokes sessions and API keys) |
+| Rotate `JWT_SECRET`      | Change it in Render → redeploy; every session ends                                                                                                                                    |
+| Logs                     | Render → `portfolio-api` → Logs (pino JSON; `authorization`/passwords redacted)                                                                                                       |
 
 ### Limits & trade-offs
 
@@ -231,7 +291,8 @@ git push origin main
 - The public site is a client-rendered SPA: link previews use the static tags in `frontend/index.html`;
   per-page `<title>`/OG tags are applied after JS runs.
 - **Everything runs on free tiers.** The Render free web service sleeps after ~15 minutes without traffic; the next
-  visitor waits ~30–60 s while it wakes (the site shows loading skeletons meanwhile). Free instances get ~750
-  hours/month — enough for this one service. Upgrade `portfolio-api` to `plan: starter` in `render.yaml` to keep it awake.
+  visitor waits ~30–60 s while it wakes (the site shows loading skeletons meanwhile). Free instances get 750
+  hours/month **per workspace**, shared by `portfolio-api` and `portfolio-mcp` (never keep the MCP warm 24/7, §4.6).
+  Upgrade a service to `plan: starter` in `render.yaml` to keep it awake.
 - Supabase free projects pause after 7 days without activity (a sleeping API means fewer DB hits) — resume it from
   the Supabase dashboard, or upgrade.

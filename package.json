@@ -7,7 +7,8 @@
     "markdown",
     "backend",
     "frontend",
-    "admin"
+    "admin",
+    "mcp"
   ],
   "engines": {
     "node": ">=22.23.4"
@@ -17,12 +18,13 @@
     "db:down": "docker compose down",
     "predev": "npm run build -w shared",
     "dev": "concurrently -k -n shared,api,web,admin -c gray,blue,green,magenta \"npm run dev -w shared\" \"npm run dev -w backend\" \"npm run dev -w frontend\" \"npm run dev -w admin\"",
-    "build": "npm run build -w shared && npm run build -w backend -w frontend -w admin",
+    "build": "npm run build -w shared && npm run build -w backend -w frontend -w admin -w mcp",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run build -w shared && npm run typecheck -w markdown -w backend -w frontend -w admin",
-    "test": "npm run build -w shared && npm run test --workspaces --if-present"
+    "typecheck": "npm run build -w shared && npm run typecheck -w markdown -w backend -w frontend -w admin -w mcp",
+    "test": "npm run build -w shared && npm run test --workspaces --if-present",
+    "dev:mcp": "npm run build -w shared && npm run dev -w mcp"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

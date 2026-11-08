@@ -67,6 +67,36 @@ services:
       - key: RESEND_FROM
         value: Portfolio <noreply@trngnneee.io.vn>
 
+  # ---------------------------------------------------------------- MCP
+  # Remote MCP server (Streamable HTTP, stateless) to edit content from Claude Code / Desktop.
+  # Holds no secrets: it forwards each caller's API key (admin → API keys) to portfolio-api, which
+  # checks it on every call. Render URL is only known after creation (it may get a suffix like the API):
+  # put it in the MCP client config (README → "MCP server").
+  - type: web
+    name: portfolio-mcp
+    runtime: node
+    # Free: sleeps after 15 min idle. Shares the workspace's 750 free instance hours/month with
+    # portfolio-api. An external pinger (homelab CronJob / cron-job.org, README §4.6) may keep it warm:
+    # never 24/7, or the hours run out and Render suspends every free service, the API included.
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build -w shared && npm run build -w mcp
+    startCommand: npm run start -w mcp
+    # Answers locally: neither Render's health check nor a keep-alive ping wakes portfolio-api.
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Public URL: free instances can't receive private-network traffic. Keep in sync with the API above.
+      - key: PORTFOLIO_API_URL
+        value: https://portfolio-api-5hvt.onrender.com
+      # A sleeping free API needs ~1 min to answer the first call.
+      - key: API_TIMEOUT_MS
+        value: "90000"
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+
   # --------------------------------------------------------- Public site
   - type: web
     name: portfolio-web

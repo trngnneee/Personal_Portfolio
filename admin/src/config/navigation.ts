@@ -7,6 +7,7 @@ import {
   CubeIcon,
   HeartIcon,
   HomeIcon,
+  KeyIcon,
   LinkIcon,
   NewspaperIcon,
   PhotoIcon,
@@ -22,6 +23,7 @@ import {
   CubeIcon as CubeIconSolid,
   HeartIcon as HeartIconSolid,
   HomeIcon as HomeIconSolid,
+  KeyIcon as KeyIconSolid,
   LinkIcon as LinkIconSolid,
   NewspaperIcon as NewspaperIconSolid,
   PhotoIcon as PhotoIconSolid,
@@ -145,6 +147,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     titleKey: "system",
     items: [
+      { labelKey: "apiKeys", path: ROUTES.apiKeys, icon: KeyIcon, iconSelected: KeyIconSolid },
       {
         labelKey: "settings",
         path: ROUTES.settings,

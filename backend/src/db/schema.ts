@@ -53,6 +53,21 @@ export const adminAccount = pgTable("admin_account", {
   passwordChangedAt: tstz("password_changed_at"),
 });
 
+/**
+ * Personal API keys (MCP server, scripts). Full admin access except credential routes.
+ * Only the SHA-256 of the key is stored; every key has an expiry.
+ */
+export const apiKeys = pgTable("api_keys", {
+  id: id(),
+  name: text("name").notNull(),
+  prefix: text("prefix").notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  expiresAt: tstz("expires_at").notNull(),
+  lastUsedAt: tstz("last_used_at"),
+  revokedAt: tstz("revoked_at"),
+  createdAt: createdAt(),
+});
+
 export const siteSections = pgTable("site_sections", {
   key: text("key", { enum: SECTION_KEYS }).primaryKey(),
   enabled: boolean("enabled").notNull(),

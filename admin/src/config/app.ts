@@ -23,6 +23,7 @@ export const ROUTES = {
   blogEdit: "/blog/:id",
   media: "/media",
   messages: "/messages",
+  apiKeys: "/api-keys",
   settings: "/settings",
 } as const;
 

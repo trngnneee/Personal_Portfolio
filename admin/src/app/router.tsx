@@ -60,6 +60,9 @@ const MediaPage = lazy(() =>
 const MessagesPage = lazy(() =>
   import("@/features/messages/MessagesPage").then((m) => ({ default: m.MessagesPage })),
 );
+const ApiKeysPage = lazy(() =>
+  import("@/features/api-keys/ApiKeysPage").then((m) => ({ default: m.ApiKeysPage })),
+);
 const SettingsPage = lazy(() =>
   import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
@@ -131,6 +134,7 @@ const routes: RouteObject[] = [
               { path: ROUTES.blogEdit, element: <BlogEditorPage /> },
               { path: ROUTES.media, element: <MediaPage /> },
               { path: ROUTES.messages, element: <MessagesPage /> },
+              { path: ROUTES.apiKeys, element: <ApiKeysPage /> },
               { path: ROUTES.settings, element: <SettingsPage /> },
               // 404 inside the shell keeps the navigation.
               { path: "*", element: <NotFoundPage /> },

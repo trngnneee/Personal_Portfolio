@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Executor } from "../../db/client.js";
 import { adminAccount } from "../../db/schema.js";
 import { hashPassword } from "../../lib/password.js";
+import { revokeAllApiKeys } from "../api-keys/service.js";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCKOUT_MS = 15 * 60 * 1000;
@@ -19,7 +20,7 @@ export async function revokeAllSessions(db: Executor): Promise<void> {
     .where(eq(adminAccount.id, 1));
 }
 
-/** Create or replace the single admin account (CLI only). */
+/** Create or replace the single admin account (CLI only). Revokes every session and API key. */
 export async function setAdminPassword(
   db: Executor,
   email: string,
@@ -41,4 +42,6 @@ export async function setAdminPassword(
         tokenVersion: sql`${adminAccount.tokenVersion} + 1`,
       },
     });
+  // A reset means the old password is not trusted: drop every API key with it.
+  await revokeAllApiKeys(db);
 }

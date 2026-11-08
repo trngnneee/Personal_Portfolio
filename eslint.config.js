@@ -27,12 +27,16 @@ export default tseslint.config(
   },
   // Node packages
   {
-    files: ["shared/**/*.ts", "backend/**/*.ts", "*.js", "**/*.config.{js,ts}"],
+    files: ["shared/**/*.ts", "backend/**/*.ts", "mcp/**/*.ts", "*.js", "**/*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
   // Browser apps
   {
-    files: ["frontend/src/**/*.{ts,tsx}", "admin/src/**/*.{ts,tsx}", "markdown/{src,test}/**/*.{ts,tsx}"],
+    files: [
+      "frontend/src/**/*.{ts,tsx}",
+      "admin/src/**/*.{ts,tsx}",
+      "markdown/{src,test}/**/*.{ts,tsx}",
+    ],
     languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks, "react-refresh": reactRefresh },
     rules: {

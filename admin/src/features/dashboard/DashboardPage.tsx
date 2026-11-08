@@ -19,6 +19,7 @@ import { StatCard } from "@/components/common/StatCard";
 import { StatusLabel } from "@/components/common/StatusLabel";
 import { Page } from "@/components/layout/Page";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { ApiKeyExpiryBanner } from "@/features/api-keys/ApiKeyExpiryBanner";
 import { APP_CONFIG, blogEditPath, ROUTES } from "@/config/app";
 import { STATUS_VARIANT } from "@/features/messages/MessagesPage.constants";
 import { enumLabel } from "@/i18n";
@@ -106,6 +107,7 @@ export function DashboardPage() {
           ) : undefined
         }
       />
+      <ApiKeyExpiryBanner hasLink />
       <Grid gap={4} columns={{ minWidth: 220, repeat: "fit" }}>
         <StatCard label={t("dashboard.stats.projects")} value={formatNumber(counts.projects)} />
         <StatCard
